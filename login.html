@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Admin Login</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .auth-wrap{max-width:480px;margin:36px auto;padding:20px;background:#fff;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+    .auth-head{margin-bottom:14px}
+    .auth-actions{display:flex;gap:8px;margin-top:12px}
+    .small-muted{font-size:13px;color:#666}
+    label{display:block;margin:8px 0 4px}
+    input[type="email"],input[type="password"]{width:100%;padding:10px;border-radius:6px;border:1px solid #ddd}
+    .link-like{background:none;border:none;color:#0a66c2;text-decoration:underline;cursor:pointer;padding:0}
+  </style>
+</head>
+<body>
+  <div class="auth-wrap">
+    <h2 class="auth-head">Admin sign in</h2>
+    <div id="notice" class="small-muted">Please sign in with your admin email and password.</div>
+
+    <form id="auth-form">
+      <label for="email">Email</label>
+      <input id="email" type="email" required autocomplete="username">
+
+      <label for="password">Password</label>
+      <input id="password" type="password" required autocomplete="current-password">
+
+      <div class="auth-actions">
+        <button id="login-btn" type="submit">Sign in</button>
+        <button id="register-btn" type="button" class="link-like">Create admin (if allowed)</button>
+      </div>
+    </form>
+
+    <div id="register-area" style="display:none;margin-top:14px">
+      <hr>
+      <h3>Create initial admin</h3>
+      <div class="small-muted">If no admin accounts exist, you may create the first admin here.</div>
+      <form id="register-form">
+        <label for="r-email">Email</label>
+        <input id="r-email" type="email" required>
+        <label for="r-password">Password</label>
+        <input id="r-password" type="password" required>
+        <label for="r-password2">Confirm Password</label>
+        <input id="r-password2" type="password" required>
+        <div style="margin-top:10px"><button id="do-register">Create admin</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    (function(){
+      const qs = new URLSearchParams(location.search);
+      const next = qs.get('next') || 'admin.html';
+      const notice = document.getElementById('notice');
+      const authForm = document.getElementById('auth-form');
+      const loginBtn = document.getElementById('login-btn');
+      const registerBtn = document.getElementById('register-btn');
+      const registerArea = document.getElementById('register-area');
+      const rForm = document.getElementById('register-form');
+
+      function showMessage(m) { if (notice) notice.textContent = m; }
+
+      // if no admins exist, show register area by default
+      const admins = getAdmins();
+      if (!admins || admins.length === 0) {
+        showMessage('No admin accounts found — create the first admin.');
+        registerArea.style.display = 'block';
+      }
+
+      authForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('email').value.trim().toLowerCase();
+        const pw = document.getElementById('password').value;
+        loginBtn.disabled = true;
+        const ok = await loginAdmin(email, pw);
+        loginBtn.disabled = false;
+        if (ok) {
+          showMessage('Signed in — redirecting...');
+          location.href = next;
+        } else {
+          showMessage('Invalid credentials.');
+        }
+      });
+
+      registerBtn.addEventListener('click', () => {
+        registerArea.style.display = registerArea.style.display === 'none' ? 'block' : 'none';
+      });
+
+      rForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('r-email').value.trim().toLowerCase();
+        const p1 = document.getElementById('r-password').value;
+        const p2 = document.getElementById('r-password2').value;
+        if (!email || !p1) { showMessage('Please fill fields'); return; }
+        if (p1 !== p2) { showMessage('Passwords do not match'); return; }
+        try {
+          // only allow creating initial admin from this page
+          const adminsNow = getAdmins();
+          if (adminsNow && adminsNow.length > 0) { showMessage('Admin accounts already exist — ask an existing admin to add a new user from the admin panel.'); return; }
+          await registerAdmin(email, p1, { force: true });
+          showMessage('Admin created. Signing in...');
+          await loginAdmin(email, p1);
+          location.href = next;
+        } catch (err) {
+          showMessage('Error: ' + (err && err.message ? err.message : String(err)));
+        }
+      });
+
+    })();
+  </script>
+</body>
+</html>
